@@ -17,7 +17,7 @@ def users(num):
     """
     users = []
     for i in range(num):
-        user = Users(username=faker.user_name(), age=faker.numerify())
+        user = Users(username=faker.user_name(), age=faker.random_int(min=18, max=90))
         db.session.add(user)
         users.append(user)
 
@@ -32,6 +32,9 @@ def posts(num):
         Generate fake posts
     """
     users = db.session.scalars(Users.select()).all()
+    if not users:
+        print("No users found. Create users first.")
+        return
     for i in range(num):
         user = random.choice(users)
         post = Posts(author=user.id,  body=faker.paragraph())
@@ -48,10 +51,13 @@ def likes(num):
     """
     users = db.session.scalars(Users.select()).all()
     posts = db.session.scalars(Posts.select()).all()
+    if not users or not posts:
+        print("Users and posts required.")
+        return
     for i in range(num):
         user = random.choice(users)
         post = random.choice(posts)
-        user.likec_post(post)
+        user.like_post(post)
     db.session.commit()
     print(num, ' Total likes generate.')
 
@@ -63,7 +69,10 @@ def liked(num):
         See how many users liked
     """
     posts = db.session.scalars(Posts.select()).all()
-    for i in range(num):
+    if not posts:
+        print("No posts found.")
+        return
+    for i in range(min(num, len(posts))):
         post = random.choice(posts)
         if post.likes.count():
             data = {f"<Post {post.id}>": f"likes {post.likes.count()}"}
@@ -95,6 +104,9 @@ def all_posts(num):
         Print all posts liked by a user
     """
     user = db.session.scalar(Users.select().filter_by(id=num))
+    if not user:
+        print(f"User with id {num} not found.")
+        return
     posts = db.session.scalars(Posts.select()).all()
     count = 0
     for post in posts:

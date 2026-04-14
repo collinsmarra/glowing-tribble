@@ -7,20 +7,26 @@ auth = Blueprint('auth', __name__)
 
 @auth.route("/login", methods=['POST'])
 def login():
-    username = request.json['username']
-    session['username'] = username
+    data = request.get_json()
+    if not data or 'username' not in data:
+        abort(400, "Username is required")
+
+    username = data['username']
     user = db.session.scalar(
         Users.select().filter_by(
             username=username))
-    if not username:
-        abort(404)
-    return {"username": user.username, "age": user.age}, 200
+
+    if not user:
+        abort(404, "User not found")
+
+    session['username'] = username
+    return {"username": user.username, "age": user.age, "credits": user.credits}, 200
 
 
 @auth.route("/logout", methods=["POST"])
 def logout():
     username = session.get('username')
     if not username:
-        abort(400)
-    session['username'] = None
+        abort(400, "Not logged in")
+    session.pop('username', None)
     return "", 204

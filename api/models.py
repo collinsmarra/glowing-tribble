@@ -14,60 +14,56 @@ class Users(db.Model):
     id = sqla.Column(sqla.Integer, primary_key=True)
     username = sqla.Column(sqla.String, nullable=False, unique=True)
     age = sqla.Column(sqla.Integer, nullable=False)
+    credits = sqla.Column(sqla.Integer, default=0, nullable=False)
     liked = sqla_orm.relationship(
         'PostLike',
         foreign_keys='PostLike.user_id',
-        backref='username', lazy='dynamic'
+        backref='username_backref', lazy='dynamic'
     )
 
     def __repr__(self):
         return f"<User {self.username}>"
 
-    def likec_post(self, post):
+    def like_post(self, post):
         if not self.has_liked_post(post):
             like = PostLike(user_id=self.id, post_id=post.id)
             db.session.add(like)
 
     def unlike_post(self, post):
         if self.has_liked_post(post):
-            with db.begin() as session:
-                like = session.scalar(
-                    PostLike.select().filter_by(
-                        user_id=self.id, post_id=post.id
-                    )
+            like = db.session.scalar(
+                PostLike.select().filter_by(
+                    user_id=self.id, post_id=post.id
                 )
-                session.delete(like)
-                session.commit()
+            )
+            if like:
+                db.session.delete(like)
                 
     def has_liked_post(self, post):
-        qry = sqla.select([sqla.func.count()]).select_from(
-            PostLike).where(PostLike.user_id==self.id,
-                         PostLike.post_id == post.id)
+        qry = sqla.select(sqla.func.count(PostLike.id)).where(
+            PostLike.user_id == self.id,
+            PostLike.post_id == post.id
+        )
         vv = db.session.execute(qry)
-        return vv.first()[0]
+        return vv.scalar() > 0
 
     def likes(self):
         """
             generate the posts that the user likes
         """
-        res = []
-        posts = db.session.scalars(Posts.select()).all()
-        for post in posts:
-            if user.has_liked_post(post):
-                res.append(post)
-        print([f"<Post {post.id}>" for post in posts])
+        return [pl.post for pl in self.liked]
 
 
 class Posts(db.Model):
     __tablename__ = "posts"
     id = sqla.Column(sqla.Integer, primary_key=True)
-    author = sqla.Column(sqla.Integer, sqla.ForeignKey(Users.username))
+    author = sqla.Column(sqla.Integer, sqla.ForeignKey(Users.id))
     body = sqla.Column(sqla.Text)
     likes = sqla_orm.relationship(
         'PostLike', backref='post', lazy='dynamic')
 
     def __repr__(self):
-        return f"<Post {self.author}>"
+        return f"<Post {self.id} by User {self.author}>"
 
 
 class PostLike(db.Model):
